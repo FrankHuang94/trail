@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StockSense — US Stock Technical Analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#0d1117;--surface:#161b22;--surface-2:#1c2128;--border:rgba(255,255,255,0.08);
+  --text:#e6edf3;--muted:#7d8590;
+  --buy:#3fb950;--sell:#f85149;--hold:#d29922;--primary:#58a6ff;
+  --r-md:10px;--r-lg:16px;
+}
+[data-theme="light"]{
+  --bg:#f6f8fa;--surface:#fff;--surface-2:#f0f2f5;--border:rgba(0,0,0,0.08);
+  --text:#1c2128;--muted:#57606a;
+  --buy:#1a7f37;--sell:#cf222e;--hold:#9a6700;--primary:#0969da;
+}
+
+body{font-family:'Geist',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;transition:background .2s,color .2s;line-height:1.5}
+
+/* ── Header ── */
+.header{position:sticky;top:0;z-index:100;background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;height:60px;display:flex;align-items:center;justify-content:space-between;backdrop-filter:blur(8px)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:var(--text);user-select:none}
+.logo svg{color:var(--primary)}
+.header-actions{display:flex;gap:8px}
+
+.icon-btn{background:none;border:1px solid var(--border);border-radius:var(--r-md);padding:0;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:color .15s,border-color .15s,background .15s;width:44px;height:44px}
+.icon-btn:hover{color:var(--text);border-color:var(--primary)}
+.icon-btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
+/* ── Main ── */
+.main{max-width:1200px;margin:0 auto;padding:32px 24px 64px}
+
+/* ── Search ── */
+.search-section{margin-bottom:32px}
+.search-section h1{font-size:28px;font-weight:700;margin-bottom:6px}
+.search-section .sub{color:var(--muted);font-size:15px;margin-bottom:20px}
+.search-row{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+
+.ticker-input{font-family:'Geist',sans-serif;font-size:18px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);color:var(--text);padding:12px 16px;width:160px;transition:border-color .15s;min-height:44px}
+.ticker-input:focus{outline:none;border-color:var(--primary)}
+.ticker-input::placeholder{color:var(--muted);letter-spacing:0;font-weight:400;font-size:16px}
+
+.analyze-btn{font-family:'Geist',sans-serif;font-size:16px;font-weight:600;background:var(--primary);color:#fff;border:none;border-radius:var(--r-md);padding:12px 24px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:opacity .15s,transform .1s;min-height:44px;white-space:nowrap}
+.analyze-btn:hover{opacity:.9}
+.analyze-btn:active{transform:scale(.98)}
+.analyze-btn:disabled{opacity:.5;cursor:not-allowed}
+.analyze-btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
+.input-error{font-size:13px;color:var(--sell);margin-top:6px;min-height:18px}
+.input-error:empty{visibility:hidden}
+
+.company-info{display:flex;align-items:center;gap:20px;padding:14px 18px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);margin-top:16px;flex-wrap:wrap}
+.company-name{font-weight:600;font-size:16px}
+.company-ticker{color:var(--muted);font-weight:400}
+.company-meta{font-size:12px;color:var(--muted);margin-top:2px}
+.company-price{font-size:24px;font-weight:700}
+.company-change{font-size:14px;font-weight:500}
+.positive{color:var(--buy)}.negative{color:var(--sell)}
+.company-hl{font-size:12px;color:var(--muted)}
+
+/* ── Alert ── */
+.alert{padding:14px 18px;border-radius:var(--r-md);font-size:14px;margin-bottom:20px;border:1px solid var(--border)}
+.alert-error{border-color:var(--sell);color:var(--sell);background:rgba(248,81,73,.08)}
+.alert-warning{border-color:var(--hold);background:rgba(210,153,34,.08)}
+
+/* ── Verdict Card ── */
+.verdict-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:40px;margin-bottom:24px;opacity:0;transform:scale(.95);transition:opacity .4s ease-out,transform .4s ease-out}
+.verdict-card.visible{opacity:1;transform:scale(1)}
+
+.verdict-top{display:flex;gap:40px;align-items:flex-start;flex-wrap:wrap;margin-bottom:28px}
+.verdict-word{font-family:'Instrument Serif',serif;font-size:84px;line-height:1;font-weight:400}
+.verdict-word.buy{color:var(--buy)}.verdict-word.sell{color:var(--sell)}.verdict-word.hold{color:var(--hold)}
+
+.verdict-meta{flex:1;min-width:200px;padding-top:8px}
+.conf-label{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:8px}
+.conf-value{font-size:36px;font-weight:700;margin-bottom:10px;font-variant-numeric:tabular-nums}
+.conf-track{height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden}
+.conf-fill{height:100%;border-radius:99px;width:0%;transition:width .6s cubic-bezier(.34,1.56,.64,1)}
+.conf-fill.buy{background:var(--buy)}.conf-fill.sell{background:var(--sell)}.conf-fill.hold{background:var(--hold)}
+
+.verdict-headline{font-size:17px;line-height:1.6;margin-bottom:24px;color:var(--text)}
+.verdict-rationale{display:flex;flex-direction:column;gap:10px}
+.rationale-item{background:var(--surface-2);border-radius:var(--r-md);padding:14px 16px}
+.rationale-label{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:4px;font-weight:600}
+.rationale-text{font-size:14px;line-height:1.6;color:var(--text)}
+
+/* ── Section title ── */
+.section-title{font-size:17px;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+
+/* ── Indicator Grid ── */
+.indicators-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+@media(max-width:900px){.indicators-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:500px){.indicators-grid{grid-template-columns:1fr}}
+
+.ind-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:18px 20px;opacity:0;transform:translateY(12px);transition:opacity .3s ease,transform .3s ease}
+.ind-card.visible{opacity:1;transform:translateY(0)}
+.ind-name{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:600;margin-bottom:8px}
+.ind-value{font-size:22px;font-weight:700;margin-bottom:3px;font-variant-numeric:tabular-nums;line-height:1.2}
+.ind-sub{font-size:12px;color:var(--muted);margin-bottom:12px;min-height:16px}
+
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;letter-spacing:.03em}
+.badge.bullish{background:rgba(63,185,80,.15);color:var(--buy)}
+.badge.bearish{background:rgba(248,81,73,.15);color:var(--sell)}
+.badge.neutral{background:rgba(210,153,34,.15);color:var(--hold)}
+
+/* RSI mini gauge */
+.rsi-gauge{position:relative;height:8px;margin-top:12px;border-radius:99px;overflow:visible;background:var(--surface-2)}
+.rsi-zones{position:absolute;inset:0;display:flex;border-radius:99px;overflow:hidden}
+.rsi-z-buy{flex:30;background:rgba(63,185,80,.2)}
+.rsi-z-mid{flex:40;background:rgba(210,153,34,.08)}
+.rsi-z-sell{flex:30;background:rgba(248,81,73,.2)}
+.rsi-pin{position:absolute;top:-4px;width:16px;height:16px;background:var(--text);border-radius:50%;transform:translateX(-50%);transition:left .6s cubic-bezier(.34,1.56,.64,1);box-shadow:0 0 0 2px var(--surface)}
+
+/* ── Charts ── */
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:22px}
+.chart-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+.chart-legend{display:flex;gap:14px;flex-wrap:wrap}
+.leg{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}
+.leg-line{width:20px;height:2px;border-radius:2px}
+.leg-dash{width:20px;height:0;border-top:2px dashed currentColor}
+.leg-band{width:20px;height:8px;border-radius:2px}
+
+.chart-section{margin-bottom:24px}
+.sub-charts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:32px}
+@media(max-width:680px){.sub-charts{grid-template-columns:1fr}}
+
+/* ── Settings ── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;opacity:0;pointer-events:none;transition:opacity .2s}
+.overlay.open{opacity:1;pointer-events:all}
+.settings-panel{position:fixed;top:0;right:0;height:100%;width:360px;max-width:90vw;background:var(--surface);border-left:1px solid var(--border);padding:24px;z-index:201;transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);overflow-y:auto}
+.settings-panel.open{transform:translateX(0)}
+.settings-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px}
+.settings-title{font-size:18px;font-weight:600}
+.s-group{margin-bottom:22px}
+.s-label{display:block;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.s-input{font-family:'Geist',sans-serif;font-size:14px;width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-md);color:var(--text);padding:10px 40px 10px 12px;transition:border-color .15s;min-height:44px}
+.s-input:focus{outline:none;border-color:var(--primary)}
+.s-input-plain{padding-right:12px}
+.s-input-wrap{position:relative}
+.s-eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--muted);cursor:pointer;padding:6px;display:flex;align-items:center;justify-content:center}
+.s-eye:hover{color:var(--text)}
+.s-select{font-family:'Geist',sans-serif;font-size:14px;width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-md);color:var(--text);padding:10px 12px;min-height:44px}
+.s-select:focus{outline:none;border-color:var(--primary)}
+.s-hint{font-size:12px;color:var(--muted);margin-top:6px}
+.s-hint a{color:var(--primary)}
+.ma-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* ── Loading ── */
+.shimmer{background:linear-gradient(90deg,var(--surface-2) 25%,var(--surface) 50%,var(--surface-2) 75%);background-size:200% 100%;animation:shimmer 1.4s infinite}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.skel{border-radius:var(--r-lg)}
+
+.spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Empty state ── */
+.empty-state{text-align:center;padding:80px 20px;color:var(--muted)}
+.empty-state .empty-icon{font-size:52px;margin-bottom:16px}
+.empty-state h2{font-size:22px;font-weight:600;margin-bottom:8px;color:var(--text)}
+.empty-state p{font-size:14px;max-width:420px;margin:0 auto;line-height:1.7}
+
+.hidden{display:none!important}
+
+@media(prefers-reduced-motion:reduce){
+  .verdict-card,.ind-card,.conf-fill,.rsi-pin{transition:none}
+  .shimmer,.spinner{animation:none}
+}
+
+canvas{display:block;max-width:100%}
+</style>
+</head>
+<body>
+
+<!-- ═══════════ HEADER ═══════════ -->
+<header class="header">
+  <div class="logo">
+    <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+      <rect x="1" y="17" width="4" height="8" rx="1" fill="currentColor" opacity=".35"/>
+      <rect x="7" y="11" width="4" height="14" rx="1" fill="currentColor" opacity=".55"/>
+      <rect x="13" y="5" width="4" height="20" rx="1" fill="currentColor" opacity=".75"/>
+      <rect x="19" y="9" width="4" height="16" rx="1" fill="currentColor"/>
+      <polyline points="3,14 9,8 15,3 21,7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/>
+    </svg>
+    StockSense
+  </div>
+  <div class="header-actions">
+    <button class="icon-btn" id="theme-btn" aria-label="Toggle light/dark theme">
+      <i data-lucide="moon" width="18" height="18"></i>
+    </button>
+    <button class="icon-btn" id="settings-btn" aria-label="Open settings">
+      <i data-lucide="settings" width="18" height="18"></i>
+    </button>
+  </div>
+</header>
+
+<!-- ═══════════ SETTINGS ═══════════ -->
+<div class="overlay" id="overlay" aria-hidden="true"></div>
+<aside class="settings-panel" id="settings-panel" role="dialog" aria-modal="true" aria-label="Settings">
+  <div class="settings-hdr">
+    <h2 class="settings-title">Settings</h2>
+    <button class="icon-btn" id="settings-close" aria-label="Close settings">
+      <i data-lucide="x" width="18" height="18"></i>
+    </button>
+  </div>
+
+  <div class="s-group">
+    <label class="s-label" for="api-key-input">Finnhub API Key</label>
+    <div class="s-input-wrap">
+      <input type="password" id="api-key-input" class="s-input" placeholder="Paste your API key…" autocomplete="off" spellcheck="false">
+      <button class="s-eye" id="key-eye-btn" type="button" aria-label="Show or hide API key">
+        <i data-lucide="eye" width="16" height="16"></i>
+      </button>
+    </div>
+    <p class="s-hint">Free key at <a href="https://finnhub.io/register" target="_blank" rel="noopener noreferrer">finnhub.io/register</a></p>
+  </div>
+
+  <div class="s-group">
+    <label class="s-label" for="range-select">Data Range</label>
+    <select id="range-select" class="s-select">
+      <option value="90">3 Months</option>
+      <option value="180" selected>6 Months</option>
+      <option value="365">1 Year</option>
+    </select>
+  </div>
+
+  <div class="s-group">
+    <span class="s-label">Moving Average Periods</span>
+    <div class="ma-grid">
+      <div>
+        <label class="s-label" for="sma-fast-in" style="font-size:11px">Fast MA</label>
+        <input type="number" id="sma-fast-in" class="s-input s-input-plain" value="20" min="5" max="50">
+      </div>
+      <div>
+        <label class="s-label" for="sma-slow-in" style="font-size:11px">Slow MA</label>
+        <input type="number" id="sma-slow-in" class="s-input s-input-plain" value="50" min="10" max="200">
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══════════ MAIN ═══════════ -->
+<main class="main">
+
+  <!-- Search -->
+  <section class="search-section">
+    <h1>Stock Technical Analysis</h1>
+    <p class="sub">Enter a US ticker to get a full technical breakdown — no AI, no backend</p>
+    <div class="search-row">
+      <div>
+        <input type="text" id="ticker-input" class="ticker-input" placeholder="AAPL"
+          maxlength="5" aria-label="Stock ticker symbol"
+          autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <p class="input-error" id="input-error" role="alert"></p>
+      </div>
+      <button class="analyze-btn" id="analyze-btn" type="button">
+        <i data-lucide="trending-up" width="18" height="18"></i>
+        Analyze
+      </button>
+    </div>
+    <div class="company-info hidden" id="company-info" aria-live="polite"></div>
+  </section>
+
+  <!-- Global alert -->
+  <div id="global-alert" class="hidden" role="alert"></div>
+
+  <!-- Skeleton -->
+  <div id="skeleton" class="hidden">
+    <div style="height:220px;margin-bottom:24px" class="skel shimmer"></div>
+    <div class="indicators-grid" style="margin-bottom:24px">
+      <div class="skel shimmer" style="height:130px"></div>
+      <div class="skel shimmer" style="height:130px"></div>
+      <div class="skel shimmer" style="height:130px"></div>
+      <div class="skel shimmer" style="height:130px"></div>
+      <div class="skel shimmer" style="height:130px"></div>
+      <div class="skel shimmer" style="height:130px"></div>
+      <div class="skel shimmer" style="height:130px"></div>
+      <div class="skel shimmer" style="height:130px"></div>
+    </div>
+    <div class="skel shimmer" style="height:280px;margin-bottom:24px"></div>
+    <div class="sub-charts">
+      <div class="skel shimmer" style="height:200px"></div>
+      <div class="skel shimmer" style="height:200px"></div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div id="results" class="hidden">
+
+    <!-- Verdict -->
+    <section aria-labelledby="verdict-heading" style="margin-bottom:24px">
+      <h2 id="verdict-heading" class="section-title">
+        <i data-lucide="bar-chart-2" width="18" height="18"></i>
+        Analysis Summary
+      </h2>
+      <div class="verdict-card" id="verdict-card">
+        <div class="verdict-top">
+          <div class="verdict-word" id="verdict-word" aria-label="Verdict">—</div>
+          <div class="verdict-meta">
+            <div class="conf-label">Confidence</div>
+            <div class="conf-value" id="conf-value">0%</div>
+            <div class="conf-track"><div class="conf-fill" id="conf-fill"></div></div>
+          </div>
+        </div>
+        <p class="verdict-headline" id="verdict-headline"></p>
+        <div class="verdict-rationale" id="verdict-rationale"></div>
+      </div>
+    </section>
+
+    <!-- Indicators -->
+    <section aria-labelledby="ind-heading" style="margin-bottom:24px">
+      <h2 id="ind-heading" class="section-title">
+        <i data-lucide="activity" width="18" height="18"></i>
+        Technical Indicators
+      </h2>
+      <div class="indicators-grid" id="ind-grid"></div>
+    </section>
+
+    <!-- Price chart -->
+    <section class="chart-section" aria-labelledby="price-chart-heading">
+      <h2 id="price-chart-heading" class="section-title">
+        <i data-lucide="line-chart" width="18" height="18"></i>
+        Price Chart
+      </h2>
+      <div class="chart-card">
+        <div class="chart-header">
+          <div style="font-size:14px;font-weight:600;color:var(--muted)" id="price-chart-label"></div>
+          <div class="chart-legend">
+            <span class="leg"><span class="leg-line" style="background:#58a6ff"></span>Close</span>
+            <span class="leg" style="color:#f0a500"><span class="leg-dash"></span>SMA-fast</span>
+            <span class="leg" style="color:#e05c97"><span class="leg-dash"></span>SMA-slow</span>
+            <span class="leg"><span class="leg-band" style="background:rgba(88,166,255,.18)"></span>BB Band</span>
+          </div>
+        </div>
+        <canvas id="price-chart" height="300" aria-label="Price history with moving averages and Bollinger Bands"></canvas>
+      </div>
+    </section>
+
+    <!-- Sub charts -->
+    <div class="sub-charts">
+      <section aria-labelledby="rsi-heading">
+        <h2 id="rsi-heading" class="section-title">RSI (14)</h2>
+        <div class="chart-card">
+          <canvas id="rsi-chart" height="180" aria-label="Relative Strength Index chart"></canvas>
+        </div>
+      </section>
+      <section aria-labelledby="macd-heading">
+        <h2 id="macd-heading" class="section-title">MACD (12, 26, 9)</h2>
+        <div class="chart-card">
+          <canvas id="macd-chart" height="180" aria-label="MACD chart with signal line and histogram"></canvas>
+        </div>
+      </section>
+    </div>
+
+  </div><!-- /results -->
+
+  <!-- Empty state -->
+  <div id="empty-state" class="empty-state">
+    <div class="empty-icon">📈</div>
+    <h2>Ready to Analyze</h2>
+    <p>Enter a US stock ticker above and click Analyze to get a comprehensive technical breakdown — RSI, MACD, Bollinger Bands, Stochastic, OBV, VWAP and more.</p>
+  </div>
+
+</main>
+
+<!-- ═══════════ SCRIPT ═══════════ -->
+<script>
+'use strict';
+
+// ─── Config (mutable by settings) ───────────────────────────────────────────
+let API_KEY = '';
+let DATA_DAYS = 180;
+let SMA_FAST = 20;
+let SMA_SLOW = 50;
+
+const BASE = 'https://finnhub.io/api/v1';
+const TICKER_RE = /^[A-Z]{1,5}$/;
+
+// ─── Chart instances ─────────────────────────────────────────────────────────
+let priceChart = null, rsiChart = null, macdChart = null;
+
+// ─── DOM shortcuts ───────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const html = document.documentElement;
+
+// ─── Formatting helpers ──────────────────────────────────────────────────────
+function fmt(v, d = 2) {
+  if (v == null || isNaN(v)) return '—';
+  return (+v).toFixed(d);
+}
+function fmtAbbr(v) {
+  if (v == null || isNaN(v)) return '—';
+  const a = Math.abs(v);
+  if (a >= 1e9) return (v / 1e9).toFixed(2) + 'B';
+  if (a >= 1e6) return (v / 1e6).toFixed(2) + 'M';
+  if (a >= 1e3) return (v / 1e3).toFixed(1) + 'K';
+  return v.toFixed(0);
+}
+function fmtDate(unix) {
+  return new Date(unix * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+function nowUnix() { return Math.floor(Date.now() / 1000); }
+function daysAgoUnix(d) { return nowUnix() - d * 86400; }
+function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : ''; }
+
+// ─── Count-up animation ──────────────────────────────────────────────────────
+function countUp(el, to, decimals, suffix, dur = 400) {
+  if (window.matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    el.textContent = fmt(to, decimals) + suffix; return;
+  }
+  const t0 = performance.now();
+  (function tick(now) {
+    const p = Math.min(1, (now - t0) / dur);
+    const ease = 1 - Math.pow(1 - p, 3);
+    el.textContent = fmt(to * ease, decimals) + suffix;
+    if (p < 1) requestAnimationFrame(tick);
+  })(t0);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// INDICATOR CALCULATIONS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function calcSMA(arr, period) {
+  return arr.map((_, i) => {
+    if (i < period - 1) return null;
+    let s = 0;
+    for (let j = i - period + 1; j <= i; j++) s += arr[j];
+    return s / period;
+  });
+}
+
+function calcEMA(arr, period) {
+  const k = 2 / (period + 1);
+  const out = new Array(arr.length).fill(null);
+  // seed: find first `period` consecutive non-null values
+  let count = 0, sum = 0, seedIdx = -1;
+  for (let i = 0; i < arr.length; i++) {
+    if (arr[i] == null) { count = 0; sum = 0; continue; }
+    sum += arr[i]; count++;
+    if (count === period) { seedIdx = i; break; }
+  }
+  if (seedIdx === -1) return out;
+  out[seedIdx] = sum / period;
+  for (let i = seedIdx + 1; i < arr.length; i++) {
+    if (arr[i] == null) { out[i] = out[i - 1]; continue; }
+    out[i] = arr[i] * k + out[i - 1] * (1 - k);
+  }
+  return out;
+}
+
+function calcRSI(closes, period = 14) {
+  const out = new Array(closes.length).fill(null);
+  if (closes.length < period + 1) return out;
+  const alpha = 1 / period;
+  let avgG = 0, avgL = 0;
+  for (let i = 1; i <= period; i++) {
+    const d = closes[i] - closes[i - 1];
+    if (d > 0) avgG += d; else avgL += -d;
+  }
+  avgG /= period; avgL /= period;
+  for (let i = period; i < closes.length; i++) {
+    if (i > period) {
+      const d = closes[i] - closes[i - 1];
+      avgG = (d > 0 ? d : 0) * alpha + avgG * (1 - alpha);
+      avgL = (d < 0 ? -d : 0) * alpha + avgL * (1 - alpha);
+    }
+    const rs = avgL === 0 ? Infinity : avgG / avgL;
+    out[i] = 100 - 100 / (1 + rs);
+  }
+  return out;
+}
+
+function calcMACD(closes, fast = 12, slow = 26, sig = 9) {
+  const eFast = calcEMA(closes, fast);
+  const eSlow = calcEMA(closes, slow);
+  const macd = closes.map((_, i) =>
+    eFast[i] == null || eSlow[i] == null ? null : eFast[i] - eSlow[i]);
+  const signal = calcEMA(macd, sig);
+  const hist = macd.map((v, i) =>
+    v == null || signal[i] == null ? null : v - signal[i]);
+  return { macd, signal, hist };
+}
+
+function calcBB(closes, period = 20, mult = 2) {
+  const mid = calcSMA(closes, period);
+  const upper = new Array(closes.length).fill(null);
+  const lower = new Array(closes.length).fill(null);
+  const pctB  = new Array(closes.length).fill(null);
+  const bw    = new Array(closes.length).fill(null);
+  for (let i = period - 1; i < closes.length; i++) {
+    const m = mid[i];
+    let variance = 0;
+    for (let j = i - period + 1; j <= i; j++) variance += (closes[j] - m) ** 2;
+    const std = Math.sqrt(variance / period);
+    upper[i] = m + mult * std;
+    lower[i] = m - mult * std;
+    const range = upper[i] - lower[i];
+    pctB[i] = range === 0 ? 0.5 : (closes[i] - lower[i]) / range;
+    bw[i] = range / m;
+  }
+  return { upper, mid, lower, pctB, bw };
+}
+
+function calcStoch(highs, lows, closes, kPeriod = 14, smooth = 3) {
+  const n = closes.length;
+  const rawK = new Array(n).fill(null);
+  for (let i = kPeriod - 1; i < n; i++) {
+    let hi = -Infinity, lo = Infinity;
+    for (let j = i - kPeriod + 1; j <= i; j++) {
+      if (highs[j] > hi) hi = highs[j];
+      if (lows[j] < lo) lo = lows[j];
+    }
+    rawK[i] = hi === lo ? 50 : (closes[i] - lo) / (hi - lo) * 100;
+  }
+  // smooth K
+  const k = new Array(n).fill(null);
+  for (let i = kPeriod + smooth - 2; i < n; i++) {
+    let s = 0, valid = true;
+    for (let j = i - smooth + 1; j <= i; j++) {
+      if (rawK[j] == null) { valid = false; break; }
+      s += rawK[j];
+    }
+    if (valid) k[i] = s / smooth;
+  }
+  // D = 3-period SMA of K
+  const d = new Array(n).fill(null);
+  for (let i = 2; i < n; i++) {
+    if (k[i] != null && k[i-1] != null && k[i-2] != null)
+      d[i] = (k[i] + k[i-1] + k[i-2]) / 3;
+  }
+  return { k, d };
+}
+
+function calcOBV(closes, volumes) {
+  const out = new Array(closes.length).fill(0);
+  for (let i = 1; i < closes.length; i++) {
+    const diff = closes[i] - closes[i - 1];
+    out[i] = out[i-1] + (diff > 0 ? volumes[i] : diff < 0 ? -volumes[i] : 0);
+  }
+  return out;
+}
+
+function calcVWAP(highs, lows, closes, volumes) {
+  const out = new Array(closes.length).fill(null);
+  let cumTPV = 0, cumVol = 0;
+  for (let i = 0; i < closes.length; i++) {
+    const tp = (highs[i] + lows[i] + closes[i]) / 3;
+    cumTPV += tp * volumes[i];
+    cumVol += volumes[i];
+    out[i] = cumVol === 0 ? closes[i] : cumTPV / cumVol;
+  }
+  return out;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SCORING ENGINE
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function score(data) {
+  const { closes, highs, lows, volumes } = data;
+  const n = closes.length;
+  const last = n - 1;
+  const price = closes[last];
+
+  const smaF  = calcSMA(closes, SMA_FAST);
+  const smaS  = calcSMA(closes, SMA_SLOW);
+  const sma200= calcSMA(closes, 200);
+  const ema12 = calcEMA(closes, 12);
+  const ema26 = calcEMA(closes, 26);
+  const rsi   = calcRSI(closes, 14);
+  const macdR = calcMACD(closes, 12, 26, 9);
+  const bb    = calcBB(closes, 20, 2);
+  const stoch = calcStoch(highs, lows, closes, 14, 3);
+  const obv   = calcOBV(closes, volumes);
+  const vwap  = calcVWAP(highs, lows, closes, volumes);
+
+  let bull = 0, bear = 0;
+  const sigs = {};
+
+  function sig(key, verdict, strength, extra) {
+    sigs[key] = { verdict, strength, ...extra };
+    if (verdict === 'bullish') bull += strength;
+    else if (verdict === 'bearish') bear += strength;
+  }
+
+  // RSI
+  const rsiV = rsi[last];
+  if (rsiV == null) sig('rsi','neutral',0,{val:null});
+  else if (rsiV < 30) sig('rsi','bullish',2,{val:rsiV});
+  else if (rsiV > 70) sig('rsi','bearish',2,{val:rsiV});
+  else if (rsiV < 40) sig('rsi','bullish',1,{val:rsiV});
+  else if (rsiV > 60) sig('rsi','bearish',1,{val:rsiV});
+  else sig('rsi','neutral',0,{val:rsiV});
+
+  // MACD histogram
+  const histV = macdR.hist[last];
+  const histP = macdR.hist[last-1];
+  if (histV == null) sig('macd','neutral',0,{val:macdR.macd[last],sigV:macdR.signal[last],hist:null});
+  else if (histV > 0 && histP != null && histV > histP) sig('macd','bullish',2,{val:macdR.macd[last],sigV:macdR.signal[last],hist:histV});
+  else if (histV > 0) sig('macd','bullish',1,{val:macdR.macd[last],sigV:macdR.signal[last],hist:histV});
+  else if (histV < 0 && histP != null && histV < histP) sig('macd','bearish',2,{val:macdR.macd[last],sigV:macdR.signal[last],hist:histV});
+  else if (histV < 0) sig('macd','bearish',1,{val:macdR.macd[last],sigV:macdR.signal[last],hist:histV});
+  else sig('macd','neutral',0,{val:macdR.macd[last],sigV:macdR.signal[last],hist:histV});
+
+  // Bollinger %B
+  const pctB = bb.pctB[last];
+  if (pctB == null) sig('bb','neutral',0,{pctB:null,upper:null,lower:null,mid:null});
+  else if (pctB < 0.2) sig('bb','bullish',2,{pctB,upper:bb.upper[last],lower:bb.lower[last],mid:bb.mid[last]});
+  else if (pctB > 0.8) sig('bb','bearish',2,{pctB,upper:bb.upper[last],lower:bb.lower[last],mid:bb.mid[last]});
+  else sig('bb','neutral',0,{pctB,upper:bb.upper[last],lower:bb.lower[last],mid:bb.mid[last]});
+
+  // Price vs SMA-slow
+  const smaSV = smaS[last];
+  if (smaSV == null) sig('smaS','neutral',0,{val:null});
+  else if (price > smaSV * 1.02) sig('smaS','bullish',2,{val:smaSV});
+  else if (price > smaSV)        sig('smaS','bullish',1,{val:smaSV});
+  else if (price < smaSV * 0.98) sig('smaS','bearish',2,{val:smaSV});
+  else                            sig('smaS','bearish',1,{val:smaSV});
+
+  // Price vs SMA-200
+  const s200 = sma200[last];
+  if (s200 == null) sig('sma200','neutral',0,{val:null});
+  else if (price > s200) sig('sma200','bullish',1,{val:s200});
+  else                   sig('sma200','bearish',1,{val:s200});
+
+  // EMA cross
+  const e12 = ema12[last], e26 = ema26[last];
+  const e12p = ema12[last-1], e26p = ema26[last-1];
+  if (e12 == null || e26 == null) sig('ema','neutral',0,{e12:null,e26:null});
+  else if (e12p != null && e26p != null && e12p <= e26p && e12 > e26) sig('ema','bullish',3,{e12,e26,cross:'golden'});
+  else if (e12p != null && e26p != null && e12p >= e26p && e12 < e26) sig('ema','bearish',3,{e12,e26,cross:'death'});
+  else if (e12 > e26) sig('ema','bullish',1,{e12,e26,cross:null});
+  else                sig('ema','bearish',1,{e12,e26,cross:null});
+
+  // Stochastic
+  const stK = stoch.k[last], stD = stoch.d[last];
+  if (stK == null) sig('stoch','neutral',0,{k:null,d:null});
+  else if (stK < 20) sig('stoch','bullish',2,{k:stK,d:stD});
+  else if (stK > 80) sig('stoch','bearish',2,{k:stK,d:stD});
+  else               sig('stoch','neutral',0,{k:stK,d:stD});
+
+  // OBV 5-day trend
+  const obv5  = obv.slice(-5).reduce((a,b)=>a+b,0)/5;
+  const obvP5 = n >= 10 ? obv.slice(-10,-5).reduce((a,b)=>a+b,0)/5 : null;
+  if (obvP5 == null || obvP5 === 0) sig('obv','neutral',0,{val:obv[last]});
+  else {
+    const chg = (obv5 - obvP5) / Math.abs(obvP5);
+    if (chg > 0.01)  sig('obv','bullish',1,{val:obv[last]});
+    else if (chg < 0) sig('obv','bearish',1,{val:obv[last]});
+    else              sig('obv','neutral',0,{val:obv[last]});
+  }
+
+  // VWAP
+  const vwapV = vwap[last];
+  if (vwapV == null) sig('vwap','neutral',0,{val:null});
+  else if (price > vwapV * 1.01) sig('vwap','bullish',1,{val:vwapV});
+  else if (price < vwapV * 0.99) sig('vwap','bearish',1,{val:vwapV});
+  else                            sig('vwap','neutral',0,{val:vwapV});
+
+  // Verdict
+  const total = bull + bear;
+  const bullPct = total === 0 ? 0.5 : bull / total;
+  let verdict;
+  if (bullPct >= 0.62) verdict = 'BUY';
+  else if (bullPct <= 0.38) verdict = 'SELL';
+  else verdict = 'HOLD';
+
+  let conf;
+  if (verdict === 'HOLD') conf = 50 + Math.abs(bullPct - 0.5) * 84;
+  else if (verdict === 'BUY') conf = 50 + (bullPct - 0.5) * 84;
+  else conf = 50 + (0.5 - bullPct) * 84;
+  conf = Math.min(92, Math.max(50, conf));
+
+  return {
+    verdict, conf, bull, bear, bullPct, sigs,
+    calcs: { smaF, smaS, sma200, ema12, ema26, rsi, macdR, bb, stoch, obv, vwap }
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TEXT GENERATION
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function genText(ticker, price, analysis) {
+  const { verdict, conf, bullPct, sigs } = analysis;
+  const confLvl = conf > 80 ? 'strong' : conf > 65 ? 'moderate' : 'mild';
+  const bullPctStr = Math.round(bullPct * 100);
+
+  // Headline
+  let headline = '';
+  if (verdict === 'BUY') {
+    headline = `Technical indicators present a ${confLvl}ly bullish case for ${ticker}, with ${bullPctStr}% of weighted signals pointing upward.`;
+    if (sigs.rsi.val != null && sigs.rsi.val < 35)
+      headline += ` RSI at ${fmt(sigs.rsi.val, 1)} signals oversold conditions, historically associated with mean-reversion bounces.`;
+    else if (sigs.ema.cross === 'golden')
+      headline += ` A fresh golden cross on the EMA-12/26 pair confirms the emerging upside momentum.`;
+    else
+      headline += ` Momentum, trend, and volume indicators broadly align to support near-term upside.`;
+  } else if (verdict === 'SELL') {
+    headline = `Technical analysis flags a ${confLvl}ly bearish outlook for ${ticker}, with ${100 - bullPctStr}% of weighted signals pointing downward.`;
+    if (sigs.rsi.val != null && sigs.rsi.val > 65)
+      headline += ` RSI at ${fmt(sigs.rsi.val, 1)} indicates overbought territory, raising the risk of a near-term correction.`;
+    else if (sigs.ema.cross === 'death')
+      headline += ` A recent death cross on the EMA-12/26 pair warns of accelerating downside momentum.`;
+    else
+      headline += ` Multiple trend and momentum indicators point to continued near-term selling pressure.`;
+  } else {
+    headline = `Technical signals for ${ticker} are mixed, with no decisive directional edge at current levels.`;
+    headline += ` Waiting for a breakout or stronger momentum confirmation before committing to a position is advisable.`;
+  }
+
+  const rationale = [];
+
+  // Trend
+  let trend = '';
+  if (sigs.smaS.val != null) {
+    const distPct = ((price - sigs.smaS.val) / sigs.smaS.val * 100).toFixed(1);
+    trend = `Price is ${price > sigs.smaS.val ? 'above' : 'below'} the ${SMA_SLOW}-day SMA at $${fmt(sigs.smaS.val)}, trading ${Math.abs(distPct)}% ${price > sigs.smaS.val ? 'higher than' : 'lower than'} the average. `;
+    if (sigs.sma200.val != null)
+      trend += `The 200-day SMA at $${fmt(sigs.sma200.val)} places the stock in a ${price > sigs.sma200.val ? 'long-term uptrend' : 'long-term downtrend'} on the secular chart.`;
+    else
+      trend += `The 200-day SMA is not yet computable from available data — long-term trend direction is indeterminate.`;
+  } else {
+    trend = `Insufficient data for SMA-${SMA_SLOW} trend analysis. Short-term price action should be monitored closely relative to near-term resistance and support levels.`;
+  }
+  rationale.push({ label: 'Trend', text: trend });
+
+  // Momentum
+  let mom = '';
+  if (sigs.rsi.val != null) {
+    const rsiDesc = sigs.rsi.val < 30 ? 'deeply oversold — mean-reversion bounce historically likely' :
+      sigs.rsi.val > 70 ? 'overbought — elevated pullback risk' :
+      sigs.rsi.val < 50 ? 'below-midline with a bearish lean' : 'above-midline with a bullish lean';
+    mom = `RSI(14) reads ${fmt(sigs.rsi.val, 1)}, indicating ${rsiDesc}. `;
+  }
+  if (sigs.stoch.k != null) {
+    const stDesc = sigs.stoch.k < 20 ? 'confirming oversold momentum and a potential bounce setup' :
+      sigs.stoch.k > 80 ? 'aligning with overbought signals from RSI' : 'in neutral territory with no immediate reversal signal';
+    mom += `Stochastic %K at ${fmt(sigs.stoch.k, 1)} with %D at ${fmt(sigs.stoch.d, 1)} is ${stDesc}.`;
+  }
+  if (!mom) mom = 'Momentum data is insufficient for analysis at this time.';
+  rationale.push({ label: 'Momentum', text: mom });
+
+  // Volatility
+  let vol = '';
+  if (sigs.bb.upper != null) {
+    const bwPct = ((sigs.bb.upper - sigs.bb.lower) / sigs.bb.mid * 100).toFixed(1);
+    const bwDesc = parseFloat(bwPct) > 10 ? 'elevated volatility with potential for large directional moves' : 'compressed volatility — a volatility expansion and breakout may be imminent';
+    vol = `Bollinger Band width at ${bwPct}% of price indicates ${bwDesc}. `;
+    const pctBPct = fmt(sigs.bb.pctB * 100, 0);
+    const posDesc = sigs.bb.pctB < 0.2 ? 'near the lower band — a potential oversold bounce zone' :
+      sigs.bb.pctB > 0.8 ? 'near the upper band approaching overbought resistance' : 'within normal band range, consistent with a consolidating market';
+    vol += `At %B = ${pctBPct}%, price is ${posDesc}.`;
+  } else {
+    vol = 'Bollinger Band data requires at least 20 trading days of history. Monitor the 20-day SMA as a near-term dynamic support or resistance level.';
+  }
+  rationale.push({ label: 'Volatility', text: vol });
+
+  // Volume
+  let volSection = '';
+  if (sigs.obv.verdict !== 'neutral') {
+    volSection = `On-Balance Volume trend is ${sigs.obv.verdict === 'bullish' ? 'rising, suggesting institutional accumulation — smart money appears to be supporting price' : 'declining, indicating distribution — selling pressure may be building beneath the surface'}. `;
+  } else {
+    volSection = 'OBV is moving sideways with no strong directional signal, indicating a balance between buyers and sellers. ';
+  }
+  if (sigs.vwap.val != null) {
+    volSection += `VWAP at $${fmt(sigs.vwap.val)} is a key reference level; price ${price > sigs.vwap.val ? 'above VWAP indicates intraday bullish control by buyers' : 'below VWAP signals intraday bearish pressure from sellers'}.`;
+  }
+  rationale.push({ label: 'Volume', text: volSection });
+
+  // Risk / Reward
+  let rr = '';
+  if (sigs.bb.upper != null && sigs.bb.lower != null) {
+    const upside = ((sigs.bb.upper - price) / price * 100).toFixed(1);
+    const downside = ((price - sigs.bb.lower) / price * 100).toFixed(1);
+    const ratio = (parseFloat(upside) / Math.max(0.01, parseFloat(downside))).toFixed(1);
+    rr = `Bollinger Band boundaries imply potential upside of ${upside}% to the upper band and downside of ${downside}% to the lower band — a rough risk/reward of ${ratio}:1. `;
+  }
+  if (sigs.ema.e12 != null && sigs.ema.e26 != null) {
+    rr += `EMA-12 at $${fmt(sigs.ema.e12)} ${sigs.ema.e12 > sigs.ema.e26 ? 'above' : 'below'} EMA-26 at $${fmt(sigs.ema.e26)} ${sigs.ema.e12 > sigs.ema.e26 ? 'confirms near-term trend alignment to the upside' : 'signals near-term downward momentum'}.`;
+  }
+  if (!rr) rr = 'Insufficient indicator data to compute a reliable risk/reward estimate — use price action and manual support/resistance levels.';
+  rationale.push({ label: 'Risk / Reward', text: rr });
+
+  return { headline, rationale };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// API
+// ═══════════════════════════════════════════════════════════════════════════════
+
+async function fetchJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`API error ${r.status}`);
+  return r.json();
+}
+
+async function analyze(ticker) {
+  ticker = ticker.trim().toUpperCase();
+  if (!TICKER_RE.test(ticker)) { showInputErr('Ticker must be 1–5 uppercase letters (e.g. AAPL, MSFT, NVDA)'); return; }
+  if (!API_KEY.trim()) { showGlobal('Please enter your Finnhub API key in Settings to continue.', 'warning'); openSettings(); return; }
+
+  clearErr();
+  setLoading(true);
+  try {
+    const now = nowUnix();
+    const from = daysAgoUnix(DATA_DAYS);
+    const qs = `token=${API_KEY}`;
+    const [quote, profile, candles] = await Promise.all([
+      fetchJSON(`${BASE}/quote?symbol=${ticker}&${qs}`),
+      fetchJSON(`${BASE}/stock/profile2?symbol=${ticker}&${qs}`),
+      fetchJSON(`${BASE}/stock/candle?symbol=${ticker}&resolution=D&from=${from}&to=${now}&${qs}`)
+    ]);
+    if (candles.s !== 'ok') throw new Error(`No candle data for "${ticker}". Check that it is a valid US stock symbol traded on a major exchange.`);
+    if (!quote.c) throw new Error(`Could not retrieve a current price for "${ticker}".`);
+
+    const closes  = candles.c;
+    const highs   = candles.h;
+    const lows    = candles.l;
+    const volumes = candles.v;
+    const times   = candles.t;
+
+    const result = score({ closes, highs, lows, volumes });
+    const text   = genText(ticker, quote.c, result);
+
+    setLoading(false);
+    renderCompany(ticker, profile, quote);
+    renderVerdict(result, text);
+    renderIndCards(result, closes, quote.c);
+    renderPriceChart(times, closes, result.calcs);
+    renderRSI(times, result.calcs.rsi);
+    renderMACD(times, result.calcs.macdR);
+
+    $('results').classList.remove('hidden');
+    $('empty-state').classList.add('hidden');
+    $('price-chart-label').textContent = `${ticker} — ${DATA_DAYS}d Daily`;
+
+    // Animate in
+    requestAnimationFrame(() => {
+      $('verdict-card').classList.add('visible');
+      document.querySelectorAll('.ind-card').forEach((el, i) =>
+        setTimeout(() => el.classList.add('visible'), i * 50));
+      setTimeout(() => { $('conf-fill').style.width = result.conf + '%'; }, 80);
+    });
+    countUp($('conf-value'), result.conf, 0, '%');
+  } catch(e) {
+    setLoading(false);
+    showGlobal(e.message || 'A network error occurred. Please check your connection and try again.', 'error');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function renderCompany(ticker, profile, quote) {
+  const chg = quote.d ?? 0, pct = quote.dp ?? 0;
+  const sign = chg >= 0 ? '+' : '';
+  const cls  = chg >= 0 ? 'positive' : 'negative';
+  $('company-info').innerHTML = `
+    <div>
+      <div class="company-name">${profile.name || ticker} <span class="company-ticker">(${ticker})</span></div>
+      <div class="company-meta">${[profile.exchange, profile.finnhubIndustry].filter(Boolean).join(' · ')}</div>
+    </div>
+    <div class="company-price">$${fmt(quote.c)}</div>
+    <div class="company-change ${cls}">${sign}$${fmt(Math.abs(chg))} (${sign}${fmt(pct, 2)}%)</div>
+    <div class="company-hl">H $${fmt(quote.h)} &nbsp;·&nbsp; L $${fmt(quote.l)}</div>
+  `;
+  $('company-info').classList.remove('hidden');
+}
+
+function renderVerdict(result, text) {
+  const { verdict, conf } = result;
+  const cls = verdict.toLowerCase();
+  const vw = $('verdict-word');
+  vw.textContent = verdict;
+  vw.className = 'verdict-word ' + cls;
+  const fill = $('conf-fill');
+  fill.className = 'conf-fill ' + cls;
+  fill.style.width = '0%';
+  $('verdict-headline').textContent = text.headline;
+  $('verdict-rationale').innerHTML = text.rationale.map(r => `
+    <div class="rationale-item">
+      <div class="rationale-label">${r.label}</div>
+      <div class="rationale-text">${r.text}</div>
+    </div>`).join('');
+}
+
+function renderIndCards(result, closes, price) {
+  const { sigs } = result;
+
+  const gaugeHtml = v => {
+    if (v == null) return '';
+    const pct = Math.min(100, Math.max(0, v));
+    return `<div class="rsi-gauge">
+      <div class="rsi-zones"><div class="rsi-z-buy"></div><div class="rsi-z-mid"></div><div class="rsi-z-sell"></div></div>
+      <div class="rsi-pin" style="left:${pct}%"></div>
+    </div>`;
+  };
+
+  const cards = [
+    {
+      name: 'RSI (14)', verdict: sigs.rsi.verdict,
+      value: sigs.rsi.val != null ? fmt(sigs.rsi.val, 1) : '—',
+      sub: sigs.rsi.val == null ? 'Insufficient data' : sigs.rsi.val < 30 ? 'Oversold zone' : sigs.rsi.val > 70 ? 'Overbought zone' : 'Neutral zone',
+      extra: gaugeHtml(sigs.rsi.val)
+    },
+    {
+      name: 'MACD Histogram', verdict: sigs.macd.verdict,
+      value: fmt(sigs.macd.hist, 4),
+      sub: `MACD ${fmt(sigs.macd.val, 4)} · Sig ${fmt(sigs.macd.sigV, 4)}`
+    },
+    {
+      name: 'Bollinger %B', verdict: sigs.bb.verdict,
+      value: sigs.bb.pctB != null ? fmt(sigs.bb.pctB * 100, 1) + '%' : '—',
+      sub: sigs.bb.upper != null ? `U $${fmt(sigs.bb.upper)} · L $${fmt(sigs.bb.lower)}` : 'Insufficient data'
+    },
+    {
+      name: `SMA-${SMA_SLOW}`, verdict: sigs.smaS.verdict,
+      value: sigs.smaS.val != null ? '$' + fmt(sigs.smaS.val) : '—',
+      sub: sigs.smaS.val != null ? `${price > sigs.smaS.val ? '↑' : '↓'} ${fmt(Math.abs((price - sigs.smaS.val) / sigs.smaS.val * 100), 2)}% from SMA` : 'Insufficient data'
+    },
+    {
+      name: 'EMA Cross (12/26)', verdict: sigs.ema.verdict,
+      value: sigs.ema.e12 != null ? `$${fmt(sigs.ema.e12)}` : '—',
+      sub: sigs.ema.e12 != null ? `EMA-26 $${fmt(sigs.ema.e26)} · ${sigs.ema.cross === 'golden' ? '🔺 Golden' : sigs.ema.cross === 'death' ? '🔻 Death' : sigs.ema.e12 > sigs.ema.e26 ? 'Bullish' : 'Bearish'} cross` : 'Insufficient data'
+    },
+    {
+      name: 'Stochastic %K/%D', verdict: sigs.stoch.verdict,
+      value: sigs.stoch.k != null ? fmt(sigs.stoch.k, 1) : '—',
+      sub: sigs.stoch.d != null ? `%D ${fmt(sigs.stoch.d, 1)} · ${sigs.stoch.k < 20 ? 'Oversold' : sigs.stoch.k > 80 ? 'Overbought' : 'Neutral'}` : 'Insufficient data'
+    },
+    {
+      name: 'OBV Trend', verdict: sigs.obv.verdict,
+      value: fmtAbbr(sigs.obv.val),
+      sub: `5d avg ${sigs.obv.verdict === 'bullish' ? 'rising ↑' : sigs.obv.verdict === 'bearish' ? 'falling ↓' : 'flat →'}`
+    },
+    {
+      name: 'VWAP', verdict: sigs.vwap.verdict,
+      value: sigs.vwap.val != null ? '$' + fmt(sigs.vwap.val) : '—',
+      sub: sigs.vwap.val != null ? `Price ${price > sigs.vwap.val ? 'above' : 'below'} VWAP` : 'Insufficient data'
+    }
+  ];
+
+  $('ind-grid').innerHTML = cards.map((c, i) => `
+    <div class="ind-card" style="transition-delay:${i * 50}ms">
+      <div class="ind-name">${c.name}</div>
+      <div class="ind-value">${c.value}</div>
+      <div class="ind-sub">${c.sub}</div>
+      <span class="badge ${c.verdict}">${cap(c.verdict)}</span>
+      ${c.extra || ''}
+    </div>`).join('');
+}
+
+// ─── Chart theme helpers ──────────────────────────────────────────────────────
+function chartTheme() {
+  const light = html.getAttribute('data-theme') === 'light';
+  return {
+    grid:    light ? 'rgba(0,0,0,.06)'   : 'rgba(255,255,255,.06)',
+    tick:    light ? '#57606a'            : '#7d8590',
+    tipBg:   light ? '#ffffff'            : '#161b22',
+    tipBord: light ? 'rgba(0,0,0,.1)'    : 'rgba(255,255,255,.1)',
+  };
+}
+
+function baseScaleOpts() {
+  const t = chartTheme();
+  return {
+    x: { grid: { color: t.grid }, ticks: { color: t.tick, maxTicksLimit: 8, maxRotation: 0 } },
+    y: { grid: { color: t.grid }, ticks: { color: t.tick } }
+  };
+}
+
+function baseTipOpts() {
+  const t = chartTheme();
+  return {
+    backgroundColor: t.tipBg, borderColor: t.tipBord, borderWidth: 1,
+    titleColor: t.tick, bodyColor: t.tick
+  };
+}
+
+function renderPriceChart(times, closes, calcs) {
+  if (priceChart) { priceChart.destroy(); priceChart = null; }
+  const labels = times.map(fmtDate);
+  const sc = baseScaleOpts();
+  sc.y.ticks.callback = v => '$' + fmt(v);
+
+  priceChart = new Chart($('price-chart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'BB Upper', data: calcs.bb.upper, borderColor: 'rgba(88,166,255,.28)', borderWidth: 1, pointRadius: 0, fill: '+1', backgroundColor: 'rgba(88,166,255,.07)', tension: .3 },
+        { label: 'BB Lower', data: calcs.bb.lower, borderColor: 'rgba(88,166,255,.28)', borderWidth: 1, pointRadius: 0, fill: false, tension: .3 },
+        { label: 'Close',    data: closes,           borderColor: '#58a6ff', borderWidth: 2, pointRadius: 0, fill: false, tension: .2 },
+        { label: `SMA-${SMA_FAST}`, data: calcs.smaF, borderColor: '#f0a500', borderWidth: 1.5, borderDash: [5,4], pointRadius: 0, fill: false, tension: .3 },
+        { label: `SMA-${SMA_SLOW}`, data: calcs.smaS, borderColor: '#e05c97', borderWidth: 1.5, borderDash: [5,4], pointRadius: 0, fill: false, tension: .3 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: { ...baseTipOpts(), callbacks: { label: ctx => `${ctx.dataset.label}: $${fmt(ctx.parsed.y)}` } }
+      },
+      scales: sc
+    }
+  });
+}
+
+function renderRSI(times, rsi) {
+  if (rsiChart) { rsiChart.destroy(); rsiChart = null; }
+  const labels = times.map(fmtDate);
+  const sc = baseScaleOpts();
+  sc.y.min = 0; sc.y.max = 100;
+
+  rsiChart = new Chart($('rsi-chart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{ label: 'RSI', data: rsi, borderColor: '#a371f7', borderWidth: 2, pointRadius: 0, fill: false, tension: .3 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: { ...baseTipOpts(), callbacks: { label: ctx => `RSI: ${fmt(ctx.parsed.y, 1)}` } },
+        annotation: {
+          annotations: {
+            ob: { type:'line', yMin:70, yMax:70, borderColor:'rgba(248,81,73,.6)', borderWidth:1, borderDash:[4,4],
+              label:{ display:true, content:'70', position:'end', color:'#f85149', font:{size:10}, backgroundColor:'transparent', padding:2 } },
+            os: { type:'line', yMin:30, yMax:30, borderColor:'rgba(63,185,80,.6)', borderWidth:1, borderDash:[4,4],
+              label:{ display:true, content:'30', position:'end', color:'#3fb950', font:{size:10}, backgroundColor:'transparent', padding:2 } },
+            mid: { type:'line', yMin:50, yMax:50, borderColor:'rgba(125,133,144,.3)', borderWidth:1, borderDash:[2,4] }
+          }
+        }
+      },
+      scales: sc
+    }
+  });
+}
+
+function renderMACD(times, macdR) {
+  if (macdChart) { macdChart.destroy(); macdChart = null; }
+  const labels = times.map(fmtDate);
+  const sc = baseScaleOpts();
+
+  macdChart = new Chart($('macd-chart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { type:'line',  label:'MACD',      data: macdR.macd,   borderColor:'#58a6ff', borderWidth:1.5, pointRadius:0, fill:false, tension:.3, order:1 },
+        { type:'line',  label:'Signal',    data: macdR.signal, borderColor:'#f0a500', borderWidth:1.5, pointRadius:0, fill:false, tension:.3, order:2 },
+        { type:'bar',   label:'Histogram', data: macdR.hist,
+          backgroundColor: macdR.hist.map(v => v >= 0 ? 'rgba(63,185,80,.55)' : 'rgba(248,81,73,.55)'),
+          borderWidth: 0, order: 3 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: { ...baseTipOpts(), callbacks: { label: ctx => `${ctx.dataset.label}: ${fmt(ctx.parsed.y, 4)}` } }
+      },
+      scales: sc
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function showInputErr(msg) {
+  $('input-error').textContent = msg;
+  $('ticker-input').focus();
+}
+function showGlobal(msg, type = 'error') {
+  const el = $('global-alert');
+  el.className = 'alert alert-' + type;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+function clearErr() {
+  $('input-error').textContent = '';
+  $('global-alert').classList.add('hidden');
+}
+function setLoading(on) {
+  const btn = $('analyze-btn');
+  if (on) {
+    btn.disabled = true;
+    btn.innerHTML = '<div class="spinner"></div> Analyzing…';
+    $('skeleton').classList.remove('hidden');
+    $('results').classList.add('hidden');
+    $('empty-state').classList.add('hidden');
+  } else {
+    btn.disabled = false;
+    btn.innerHTML = '<i data-lucide="trending-up" width="18" height="18"></i> Analyze';
+    $('skeleton').classList.add('hidden');
+    lucide.createIcons();
+  }
+}
+function openSettings() {
+  $('settings-panel').classList.add('open');
+  $('overlay').classList.add('open');
+  $('api-key-input').focus();
+}
+function closeSettings() {
+  $('settings-panel').classList.remove('open');
+  $('overlay').classList.remove('open');
+}
+function updateChartThemes() {
+  [priceChart, rsiChart, macdChart].forEach(ch => {
+    if (!ch) return;
+    const t = chartTheme();
+    const sc = ch.options.scales;
+    ['x','y'].forEach(ax => {
+      if (!sc[ax]) return;
+      sc[ax].grid.color = t.grid;
+      sc[ax].ticks.color = t.tick;
+    });
+    const tip = ch.options.plugins.tooltip;
+    tip.backgroundColor = t.tipBg;
+    tip.borderColor = t.tipBord;
+    tip.titleColor = t.tick;
+    tip.bodyColor = t.tick;
+    ch.update();
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// EVENT LISTENERS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// Theme toggle
+$('theme-btn').addEventListener('click', () => {
+  const isLight = html.getAttribute('data-theme') === 'light';
+  html.setAttribute('data-theme', isLight ? 'dark' : 'light');
+  const icon = $('theme-btn').querySelector('[data-lucide]');
+  if (icon) { icon.setAttribute('data-lucide', isLight ? 'moon' : 'sun'); lucide.createIcons(); }
+  updateChartThemes();
+});
+
+// Settings open/close
+$('settings-btn').addEventListener('click', openSettings);
+$('settings-close').addEventListener('click', closeSettings);
+$('overlay').addEventListener('click', closeSettings);
+
+// Close settings on Escape
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSettings(); });
+
+// API key show/hide
+let keyShown = false;
+$('key-eye-btn').addEventListener('click', () => {
+  keyShown = !keyShown;
+  $('api-key-input').type = keyShown ? 'text' : 'password';
+  const icon = $('key-eye-btn').querySelector('[data-lucide]');
+  if (icon) { icon.setAttribute('data-lucide', keyShown ? 'eye-off' : 'eye'); lucide.createIcons(); }
+});
+
+// Settings inputs
+$('api-key-input').addEventListener('input', e => { API_KEY = e.target.value.trim(); });
+$('range-select').addEventListener('change', e => { DATA_DAYS = parseInt(e.target.value); });
+$('sma-fast-in').addEventListener('change', e => {
+  SMA_FAST = Math.max(5, Math.min(50, parseInt(e.target.value) || 20));
+  e.target.value = SMA_FAST;
+});
+$('sma-slow-in').addEventListener('change', e => {
+  SMA_SLOW = Math.max(10, Math.min(200, parseInt(e.target.value) || 50));
+  e.target.value = SMA_SLOW;
+});
+
+// Ticker input — enforce uppercase, strip non-alpha
+$('ticker-input').addEventListener('input', e => {
+  const v = e.target.value.toUpperCase().replace(/[^A-Z]/g, '');
+  if (e.target.value !== v) e.target.value = v;
+});
+
+// Analyze
+$('analyze-btn').addEventListener('click', () => analyze($('ticker-input').value));
+$('ticker-input').addEventListener('keydown', e => { if (e.key === 'Enter') analyze($('ticker-input').value); });
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════════════════════
+lucide.createIcons();
+</script>
+</body>
+</html>
